@@ -9,6 +9,62 @@
     content="BloomBit: Collection of content regarding program analysis, reverse engineering and bug hunting."
   />
   <link rel="stylesheet" href="./styles.css">
+  <style>
+    .sidebar-column {
+      display: flex;
+      flex-direction: column;
+      align-self: stretch;
+      min-height: 0;
+    }
+
+    .beluga-pond {
+      position: relative;
+      flex: 1 1 0;
+      min-height: 0;
+      margin-top: 1.25rem;
+      overflow: hidden;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .beluga-swimmer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: max-content;
+      opacity: 0;
+      transition: opacity 0.8s ease;
+      will-change: transform;
+    }
+
+    .beluga-swimmer.is-visible {
+      opacity: 1;
+    }
+
+    .beluga-art {
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      padding: 0;
+      margin: 0;
+      overflow: visible;
+      font-family: ui-monospace, "SF Mono", Menlo, "Apple Braille",
+        "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace;
+      font-size: 10px;
+      line-height: 1.05;
+      letter-spacing: 0;
+      white-space: pre;
+      color: #3D8D7A;
+      opacity: 0.65;
+    }
+
+    @media (max-width: 900px) {
+      .beluga-pond {
+        display: none;
+      }
+    }
+  </style>
 </head>
 <body>
   <div class="page">
@@ -105,29 +161,337 @@
         </section>
       </section>
 
-      <aside class="sidebar">
-        <section id="about" class="sidebar-block">
-          <div class="sidebar-title">About BloomBit</div>
-          <p class="sidebar-body">
-              I'm a vulnerability researcher. The theme of this site is
-              auditing software, reverse engineering and documentation.
-          </p>
-        </section>
+      <div class="sidebar-column">
+        <aside class="sidebar">
+          <section id="about" class="sidebar-block">
+            <div class="sidebar-title">About BloomBit</div>
+            <p class="sidebar-body">
+                I'm a vulnerability researcher. The theme of this site is
+                auditing software, reverse engineering and documentation.
+            </p>
+          </section>
 
-        <section class="sidebar-block contact-mini" id="contact">
-          <div class="sidebar-title">Contact</div>
-          <div class="sidebar-body">
+          <section class="sidebar-block contact-mini" id="contact">
+            <div class="sidebar-title">Contact</div>
+            <div class="sidebar-body">
+            </div>
+            <div class="sidebar-body">
+              Email: <code>hello@bloombit.dev</code>
+            </div>
+            <div class="sidebar-body">
+              Signal: <code>bloombit.33</code>
+            </div>
+          </section>
+        </aside>
+
+        <div class="beluga-pond" id="beluga-pond" aria-hidden="true">
+          <div class="beluga-swimmer" id="beluga-swimmer">
+            <pre class="beluga-art" id="beluga-art"></pre>
           </div>
-          <div class="sidebar-body">
-            Email: <code>hello@bloombit.dev</code>
-          </div>
-          <div class="sidebar-body">
-            Signal: <code>bloombit.33</code>
-          </div>
-        </section>
-      </aside>
+        </div>
+      </div>
     </main>
   </div>
+
+  <script id="beluga-ascii-fallback" type="text/plain">
+⠀⣶⢶⣤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⣿⠀⠈⠙⠻⢶⣤⣠⣄⡀⠀⠀⠀⠀⠀⠀⠀⡀⠀⠀⠀⣀⣴⣶⡆⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠸⣧⠀⠀⠀⠀⠀⠉⠛⠛⠿⣷⣶⣤⣶⠛⠉⠉⠉⠉⠉⠉⠁⢸⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠹⣆⠀⠀⠀⠀⠀⠀⠀⠀⠁⢹⣿⠃⠀⠀⠀⠀⠀⠀⠀⠀⣿⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠹⣧⡀⠀⠀⠀⠀⠀⠀⠀⠀⢹⠀⠀⠀⠀⠀⠀⠀⢀⣼⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠻⣧⣀⠀⠀⠀⠀⠀⠀⠠⣼⡇⠀⠀⠀⠀⠀⣠⡾⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠈⠻⣆⡀⠀⠀⠀⠀⢰⠏⣿⠀⠀⣠⡴⠞⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠈⠻⣦⡀⠀⠀⡟⠀⠸⣧⡟⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢧⣻⡇⠀⠀⠹⣧⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⢿⡧⠀⠀⠀⠈⢻⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠙⢷⣦⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣀⣀⣀⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⡾⠁⠀⠀⠀⠀⠀⠀⠀⠈⠙⠻⡟⠒⠶⢦⣤⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣠⠶⠛⠋⠉⠁⠀⠈⠉⠛⠶⣤⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢠⡾⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠈⠙⠷⣄⡀⠀⢀⣀⣀⣤⣄⣴⠟⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢷⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣾⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡼⠟⠛⠉⠁⢀⣴⠟⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⢷⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⣿⡁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠂⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⠟⠋⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣷⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢻⣆⣀⣠⡤⠶⠶⣤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⠏⠀⠙⠲⠦⢤⣄⡀⠀⣀⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣟⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⢀⣤⡾⠛⠛⠋⠁⠀⠀⠀⠀⠉⠛⢶⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠾⠄⠀⠀⠀⠀⠀⠈⠉⠉⠉⠉⠙⢧⠀⠀⠀⠀⠀⠀⠀⠀⢸⠏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⢰⣿⠃⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢷⣄⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⣧⠀⠀⠀⠀⠀⠀⠀⡿⠂⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠈⢿⣦⡄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠛⠓⣦⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠷⣄⠀⠀⣶⠆⢸⡟⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⣦⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⢧⡀⠁⠀⣾⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠻⣦⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠁⠀⢰⠏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⠛⠶⠶⠶⣶⣿⠳⠶⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⡟⣠⡴⡞⠛⠟⠓⠲⢶⣤⡀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠙⠷⣤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⣿⠿⠉⠁⠀⠀⠀⠀⠀⠀⠈⠙⢷⡄⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠙⠷⣦⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣠⣾⠟⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢿⡄
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠙⠻⠶⢤⣤⣤⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣠⣴⠿⠛⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣾⠃
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠙⠳⠶⢤⣤⣤⣤⣤⣤⣤⠴⠶⠾⢿⣏⣀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣠⡾⠃⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠙⠷⣦⣀⣀⡀⠀⠀⠀⠀⠀⠀⠀⣠⣴⠟⠉⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠉⠉⠙⠛⠲⠶⠶⠖⠛⠉⠀⠀⠀⠀⠀⠀
+</script>
+
+  <script>
+    (function () {
+      const pond = document.getElementById("beluga-pond");
+      const swimmer = document.getElementById("beluga-swimmer");
+      const art = document.getElementById("beluga-art");
+      if (!pond || !swimmer || !art) return;
+
+      const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      const state = {
+        loaded: false,
+        hasRoom: false,
+        rawW: 0,
+        rawH: 0,
+        pondW: 0,
+        pondH: 0,
+        scale: 0.45,
+        minX: 0,
+        maxX: 0,
+        minY: 0,
+        maxY: 0,
+        x: 0,
+        y: 0,
+        vx: 14,
+        vy: 6,
+        tx: 0,
+        ty: 0,
+        facing: 1,
+        flipScale: 1,
+        phase: 0,
+        waypointTimer: 0,
+        initializedPos: false,
+        rafId: null,
+        lastTime: 0,
+      };
+
+      async function loadBelugaAscii() {
+        try {
+          const response = await fetch("./beluga.ascii");
+          if (response.ok) {
+            const text = await response.text();
+            if (text.trim()) {
+              return text.replace(/^\r?\n|\r?\n$/g, "");
+            }
+          }
+        } catch (_) {
+          // Fallback for local file:// viewing where fetch is blocked
+        }
+        const fallback = document.getElementById("beluga-ascii-fallback");
+        return fallback ? fallback.textContent.replace(/^\r?\n|\r?\n[ \t]*$/g, "") : "";
+      }
+
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
+
+      function pickWaypoint() {
+        const spanX = state.maxX - state.minX;
+        const spanY = state.maxY - state.minY;
+
+        // Bias gently toward the other side so the beluga glides in wide arcs
+        const midX = (state.minX + state.maxX) / 2;
+        const preferRight = state.x < midX;
+        const nx = preferRight
+          ? midX + Math.random() * (state.maxX - midX)
+          : state.minX + Math.random() * (midX - state.minX);
+
+        let ny = state.minY + Math.random() * spanY;
+        if (spanY > 180) {
+          for (let i = 0; i < 6; i++) {
+            const candidate = state.minY + Math.random() * spanY;
+            if (Math.abs(candidate - state.y) > Math.min(160, spanY * 0.35)) {
+              ny = candidate;
+              break;
+            }
+          }
+        }
+
+        state.tx = clamp(nx, state.minX, state.maxX);
+        state.ty = clamp(ny, state.minY, state.maxY);
+        state.waypointTimer = 6 + Math.random() * 5;
+      }
+
+      function render(bobY, pitchDeg, tailWave) {
+        swimmer.style.transform =
+          "translate3d(" + state.x.toFixed(2) + "px, " + (state.y + bobY).toFixed(2) + "px, 0) " +
+          "translate(-50%, -50%) " +
+          "scale(" + state.scale.toFixed(4) + ") " +
+          "scaleX(" + state.flipScale.toFixed(4) + ") " +
+          "rotate(" + pitchDeg.toFixed(2) + "deg) " +
+          "skewY(" + tailWave.toFixed(2) + "deg)";
+      }
+
+      function stopLoop() {
+        if (state.rafId !== null) {
+          cancelAnimationFrame(state.rafId);
+          state.rafId = null;
+        }
+      }
+
+      function startLoop() {
+        if (!state.hasRoom || reducedMotionQuery.matches || document.hidden) {
+          stopLoop();
+          if (state.hasRoom) {
+            render(0, 0, 0);
+          }
+          return;
+        }
+        if (state.rafId === null) {
+          state.lastTime = performance.now();
+          state.rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function measure() {
+        if (!state.loaded) return;
+
+        const pondRect = pond.getBoundingClientRect();
+        state.pondW = pondRect.width;
+        state.pondH = pondRect.height;
+        state.rawW = art.offsetWidth;
+        state.rawH = art.offsetHeight;
+
+        if (state.pondW <= 0 || state.pondH <= 0 || state.rawW <= 0 || state.rawH <= 0) {
+          state.hasRoom = false;
+          swimmer.classList.remove("is-visible");
+          stopLoop();
+          return;
+        }
+
+        // Size the beluga so plenty of open space remains around it
+        const maxW = Math.min(180, state.pondW * 0.56);
+        const maxH = Math.min(160, state.pondH * 0.42);
+        const scale = Math.min(maxW / state.rawW, maxH / state.rawH);
+        const scaledW = state.rawW * scale;
+        const scaledH = state.rawH * scale;
+
+        const padX = scaledW * 0.56 + 10;
+        const padY = scaledH * 0.56 + 16;
+
+        const swimSpanX = state.pondW - padX * 2;
+        const swimSpanY = state.pondH - padY * 2;
+
+        // Only show if there is genuine extra room to swim comfortably
+        const enoughRoom =
+          scaledW >= 105 &&
+          swimSpanX >= 28 &&
+          swimSpanY >= 40;
+
+        state.hasRoom = enoughRoom;
+        if (!enoughRoom) {
+          swimmer.classList.remove("is-visible");
+          stopLoop();
+          return;
+        }
+
+        state.scale = scale;
+        state.minX = padX;
+        state.maxX = state.pondW - padX;
+        state.minY = padY;
+        state.maxY = state.pondH - padY;
+
+        if (!state.initializedPos) {
+          state.x = (state.minX + state.maxX) / 2;
+          state.y = state.minY + (state.maxY - state.minY) * 0.35;
+          state.initializedPos = true;
+          pickWaypoint();
+        } else {
+          state.x = clamp(state.x, state.minX, state.maxX);
+          state.y = clamp(state.y, state.minY, state.maxY);
+          state.tx = clamp(state.tx, state.minX, state.maxX);
+          state.ty = clamp(state.ty, state.minY, state.maxY);
+        }
+
+        swimmer.classList.add("is-visible");
+        startLoop();
+      }
+
+      function tick(now) {
+        state.rafId = null;
+        if (!state.hasRoom || reducedMotionQuery.matches || document.hidden) return;
+
+        const dt = Math.min((now - state.lastTime) / 1000, 0.05);
+        state.lastTime = now;
+        state.phase += dt;
+        state.waypointTimer -= dt;
+
+        const dx = state.tx - state.x;
+        const dy = state.ty - state.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 28 || state.waypointTimer <= 0) {
+          pickWaypoint();
+        }
+
+        const ndx = state.tx - state.x;
+        const ndy = state.ty - state.y;
+        const ndist = Math.hypot(ndx, ndy) || 1;
+
+        const cruiseSpeed = 20;
+        const desiredSpeed = cruiseSpeed * Math.min(1, ndist / 90 + 0.35);
+        const dvx = (ndx / ndist) * desiredSpeed;
+        const dvy = (ndy / ndist) * desiredSpeed;
+
+        const steer = 1 - Math.exp(-0.9 * dt);
+        state.vx += (dvx - state.vx) * steer;
+        state.vy += (dvy - state.vy) * steer;
+
+        state.x += state.vx * dt;
+        state.y += state.vy * dt;
+
+        if (state.x < state.minX) {
+          state.x = state.minX;
+          state.vx = Math.abs(state.vx) * 0.5;
+        } else if (state.x > state.maxX) {
+          state.x = state.maxX;
+          state.vx = -Math.abs(state.vx) * 0.5;
+        }
+
+        if (state.y < state.minY) {
+          state.y = state.minY;
+          state.vy = Math.abs(state.vy) * 0.5;
+        } else if (state.y > state.maxY) {
+          state.y = state.maxY;
+          state.vy = -Math.abs(state.vy) * 0.5;
+        }
+
+        if (state.vx > 2.5) {
+          state.facing = 1;
+        } else if (state.vx < -2.5) {
+          state.facing = -1;
+        }
+
+        const turnEase = 1 - Math.exp(-3.2 * dt);
+        state.flipScale += (state.facing - state.flipScale) * turnEase;
+
+        const bobY = Math.sin(state.phase * 1.15) * 4.5;
+        const gentleRock = Math.sin(state.phase * 1.15 - 0.7) * 2.5;
+        const pitchDeg = clamp(state.vy * 0.45, -12, 12) + gentleRock;
+        const tailWave = Math.sin(state.phase * 1.9) * 1.4;
+
+        render(bobY, pitchDeg, tailWave);
+        state.rafId = requestAnimationFrame(tick);
+      }
+
+      loadBelugaAscii().then(function (ascii) {
+        if (!ascii) return;
+        art.textContent = ascii;
+        state.loaded = true;
+        measure();
+
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(measure);
+        }
+      });
+
+      if (typeof ResizeObserver !== "undefined") {
+        const observer = new ResizeObserver(measure);
+        observer.observe(pond);
+      }
+      window.addEventListener("resize", measure);
+      document.addEventListener("visibilitychange", startLoop);
+      if (reducedMotionQuery.addEventListener) {
+        reducedMotionQuery.addEventListener("change", startLoop);
+      }
+    })();
+  </script>
 </body>
 </html>
 
