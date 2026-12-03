@@ -371,6 +371,20 @@
       color: var(--ink-muted);
     }
 
+    .contact-mini .contact-item {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .contact-mini .contact-icon {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      display: block;
+      object-fit: contain;
+    }
+
     .contact-mini a {
       font-family: "SF Mono", ui-monospace, Menlo, Monaco, Consolas, "Liberation Mono",
         "Courier New", monospace;
