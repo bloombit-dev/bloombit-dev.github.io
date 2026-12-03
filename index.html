@@ -23,40 +23,22 @@
       min-height: 0;
       margin-top: 1.25rem;
       overflow: hidden;
-      pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
     }
 
-    .beluga-swimmer {
+    .beluga-canvas {
       position: absolute;
-      top: 0;
-      left: 0;
-      width: max-content;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
       opacity: 0;
-      transition: opacity 0.8s ease;
-      will-change: transform;
+      transition: opacity 0.6s ease;
     }
 
-    .beluga-swimmer.is-visible {
+    .beluga-canvas.is-visible {
       opacity: 1;
-    }
-
-    .beluga-art {
-      background: transparent;
-      border: none;
-      border-radius: 0;
-      padding: 0;
-      margin: 0;
-      overflow: visible;
-      font-family: ui-monospace, "SF Mono", Menlo, "Apple Braille",
-        "DejaVu Sans Mono", Consolas, "Liberation Mono", monospace;
-      font-size: 10px;
-      line-height: 1.05;
-      letter-spacing: 0;
-      white-space: pre;
-      color: #3D8D7A;
-      opacity: 0.65;
     }
 
     @media (max-width: 900px) {
@@ -185,9 +167,7 @@
         </aside>
 
         <div class="beluga-pond" id="beluga-pond" aria-hidden="true">
-          <div class="beluga-swimmer" id="beluga-swimmer">
-            <pre class="beluga-art" id="beluga-art"></pre>
-          </div>
+          <canvas class="beluga-canvas" id="beluga-canvas"></canvas>
         </div>
       </div>
     </main>
@@ -228,38 +208,89 @@
   <script>
     (function () {
       const pond = document.getElementById("beluga-pond");
-      const swimmer = document.getElementById("beluga-swimmer");
-      const art = document.getElementById("beluga-art");
-      if (!pond || !swimmer || !art) return;
+      const canvas = document.getElementById("beluga-canvas");
+      if (!pond || !canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
 
       const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      // Braille Unicode bit layout inside each 2x4 character cell
+      const BRAILLE_BITS = [
+        [0, 0, 0], [1, 0, 1], [2, 0, 2], [6, 0, 3],
+        [3, 1, 0], [4, 1, 1], [5, 1, 2], [7, 1, 3],
+      ];
+
+      // Pure Braille/ASCII-art Control Flow Graph on a 134x168 dot grid (matching beluga.ascii)
+      const CFG_COLS = 134;
+      const CFG_ROWS = 168;
+      const BELUGA_RGB = [27, 94, 80];
+      const CFG_COLORS = {
+        1: [27, 94, 80],    // basic block boxes (deep teal, matching beluga)
+        2: [59, 135, 86],   // true / loop edges (green)
+        3: [194, 85, 73],   // false edges (coral)
+        4: [54, 120, 156],  // unconditional edges (teal-blue)
+      };
 
       const state = {
         loaded: false,
         hasRoom: false,
-        rawW: 0,
-        rawH: 0,
+        dpr: 1,
         pondW: 0,
         pondH: 0,
-        scale: 0.45,
+        visTop: 0,
+        visBottom: 0,
+        dotCols: 134,
+        dotRows: 116,
+        dotStep: 1.5,
+        cfgStep: 1.5,
+        belugaW: 200,
+        belugaH: 173,
         minX: 0,
         maxX: 0,
         minY: 0,
         maxY: 0,
         x: 0,
         y: 0,
-        vx: 14,
+        vx: 16,
         vy: 6,
         tx: 0,
         ty: 0,
         facing: 1,
         flipScale: 1,
+        pitchDeg: 0,
+        bobY: 0,
         phase: 0,
         waypointTimer: 0,
         initializedPos: false,
+        hovered: false,
+        morph: 0,
+        cfgCx: 0,
+        cfgCy: 0,
+        mouseActive: false,
+        mouseClientX: 0,
+        mouseClientY: 0,
+        lastScrollY: window.scrollY || 0,
+        belugaDots: [],
+        buckets: { 1: [], 2: [], 3: [], 4: [] },
         rafId: null,
         lastTime: 0,
       };
+
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
+
+      function easeInOutCubic(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function lerpRgbCss(a, b, t) {
+        const r = Math.round(a[0] + (b[0] - a[0]) * t);
+        const g = Math.round(a[1] + (b[1] - a[1]) * t);
+        const bl = Math.round(a[2] + (b[2] - a[2]) * t);
+        return "rgb(" + r + "," + g + "," + bl + ")";
+      }
 
       async function loadBelugaAscii() {
         try {
@@ -277,15 +308,216 @@
         return fallback ? fallback.textContent.replace(/^\r?\n|\r?\n[ \t]*$/g, "") : "";
       }
 
-      function clamp(value, min, max) {
-        return Math.max(min, Math.min(max, value));
+      function buildAsciiCfgDots() {
+        const grid = new Uint8Array(CFG_COLS * CFG_ROWS);
+
+        function setDot(x, y, val) {
+          if (x >= 0 && x < CFG_COLS && y >= 0 && y < CFG_ROWS) {
+            grid[y * CFG_COLS + x] = val;
+          }
+        }
+
+        function drawThickLine(x0, y0, x1, y1, val) {
+          const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+          for (let i = 0; i <= steps; i++) {
+            const x = Math.round(x0 + ((x1 - x0) * i) / steps);
+            const y = Math.round(y0 + ((y1 - y0) * i) / steps);
+            setDot(x, y, val);
+            setDot(x + 1, y, val);
+            setDot(x, y + 1, val);
+            setDot(x + 1, y + 1, val);
+          }
+        }
+
+        function drawBox(x, y, w, h, val) {
+          for (let px = x + 1; px < x + w - 1; px++) {
+            setDot(px, y, val);
+            setDot(px, y + 1, val);
+            setDot(px, y + h - 2, val);
+            setDot(px, y + h - 1, val);
+          }
+          for (let py = y + 1; py < y + h - 1; py++) {
+            setDot(x, py, val);
+            setDot(x + 1, py, val);
+            setDot(x + w - 2, py, val);
+            setDot(x + w - 1, py, val);
+          }
+        }
+
+        function drawPolyline(pts, val) {
+          for (let i = 0; i < pts.length - 1; i++) {
+            drawThickLine(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], val);
+          }
+        }
+
+        function drawArrowDown(cx, tipY, val) {
+          for (let k = 0; k < 6; k++) {
+            setDot(cx - k, tipY - k, val);
+            setDot(cx - k + 1, tipY - k, val);
+            setDot(cx + k, tipY - k, val);
+            setDot(cx + k + 1, tipY - k, val);
+          }
+          setDot(cx, tipY, val);
+          setDot(cx + 1, tipY, val);
+        }
+
+        // 5 hollow basic blocks (pure ASCII/Braille boxes, no text inside)
+        drawBox(39, 2, 56, 24, 1);    // entry
+        drawBox(16, 52, 46, 30, 1);   // loop branch
+        drawBox(76, 52, 50, 26, 1);   // right branch
+        drawBox(40, 104, 54, 22, 1);  // merge
+        drawBox(44, 144, 46, 22, 1);  // exit
+
+        // Orthogonal routed CFG edges with arrowheads
+        drawPolyline([[54, 26], [54, 36], [45, 36], [45, 50]], 3);
+        drawArrowDown(45, 50, 3);
+
+        drawPolyline([[78, 26], [78, 36], [100, 36], [100, 50]], 2);
+        drawArrowDown(100, 50, 2);
+
+        drawPolyline([[28, 82], [28, 92], [3, 92], [3, 36], [28, 36], [28, 50]], 2);
+        drawArrowDown(28, 50, 2);
+
+        drawPolyline([[50, 82], [50, 102]], 3);
+        drawArrowDown(50, 102, 3);
+
+        drawPolyline([[100, 78], [100, 90], [82, 90], [82, 102]], 4);
+        drawArrowDown(82, 102, 4);
+
+        drawPolyline([[66, 126], [66, 142]], 4);
+        drawArrowDown(66, 142, 4);
+
+        const dots = [];
+        for (let y = 0; y < CFG_ROWS; y++) {
+          for (let x = 0; x < CFG_COLS; x++) {
+            const val = grid[y * CFG_COLS + x];
+            if (!val) continue;
+            dots.push({
+              gx: x - CFG_COLS / 2,
+              gy: y - CFG_ROWS / 2,
+              colorId: val,
+            });
+          }
+        }
+        return dots;
+      }
+
+      function parseParticles(ascii) {
+        const lines = ascii.split(/\r?\n/);
+        const rows = lines.length;
+        const cols = lines.reduce(function (m, l) { return Math.max(m, l.length); }, 0);
+        state.dotCols = cols * 2;
+        state.dotRows = rows * 4;
+
+        const belugaDots = [];
+        for (let r = 0; r < rows; r++) {
+          const line = lines[r];
+          for (let c = 0; c < line.length; c++) {
+            const code = line.charCodeAt(c) - 0x2800;
+            if (code <= 0 || code > 255) continue;
+            for (let b = 0; b < BRAILLE_BITS.length; b++) {
+              const bit = BRAILLE_BITS[b][0];
+              if (code & (1 << bit)) {
+                belugaDots.push({
+                  lx: (c * 2 + BRAILLE_BITS[b][1]) - state.dotCols / 2,
+                  ly: (r * 4 + BRAILLE_BITS[b][2]) - state.dotRows / 2,
+                });
+              }
+            }
+          }
+        }
+
+        const cfgDots = buildAsciiCfgDots();
+
+        // Spatial band sort so top/left/right/bottom of beluga flow organically to matching CFG regions
+        function spatialKey(nx, ny) {
+          const band = Math.floor((ny + 1.05) * 4.5);
+          return band * 10 + nx;
+        }
+
+        belugaDots.sort(function (a, b) {
+          return spatialKey(a.lx / (state.dotCols / 2), a.ly / (state.dotRows / 2)) -
+                 spatialKey(b.lx / (state.dotCols / 2), b.ly / (state.dotRows / 2));
+        });
+        cfgDots.sort(function (a, b) {
+          return spatialKey(a.gx / (CFG_COLS / 2), a.gy / (CFG_ROWS / 2)) -
+                 spatialKey(b.gx / (CFG_COLS / 2), b.gy / (CFG_ROWS / 2));
+        });
+
+        state.belugaDots = belugaDots;
+        state.buckets = { 1: [], 2: [], 3: [], 4: [] };
+
+        const bLen = belugaDots.length;
+        const cLen = cfgDots.length;
+        for (let i = 0; i < cLen; i++) {
+          const src = belugaDots[Math.floor((i * bLen) / cLen)];
+          const dst = cfgDots[i];
+          const hash = ((i * 2654435761) >>> 0) / 4294967296;
+          const sign = (i % 2 === 0 ? 1 : -1);
+          state.buckets[dst.colorId].push({
+            lx: src.lx,
+            ly: src.ly,
+            gx: dst.gx,
+            gy: dst.gy,
+            delay: hash * 0.20,
+            arc: sign * (10 + hash * 22),
+          });
+        }
+      }
+
+      function updateVisibleSlice() {
+        const rect = pond.getBoundingClientRect();
+        state.pondW = rect.width;
+        state.pondH = rect.height;
+
+        const padViewport = 14;
+        state.visTop = clamp(padViewport - rect.top, 0, state.pondH);
+        state.visBottom = clamp(window.innerHeight - padViewport - rect.top, 0, state.pondH);
+
+        const visH = Math.max(0, state.visBottom - state.visTop);
+
+        // Keep CFG dot scale matching beluga while always fitting inside the visible slice
+        state.cfgStep = Math.min(
+          state.dotStep,
+          (state.pondW - 18) / CFG_COLS,
+          Math.max(0.85, (visH - 22) / CFG_ROWS)
+        );
+
+        const padY = state.belugaH * 0.56 + 14;
+        if (visH > padY * 2 + 12) {
+          state.minY = state.visTop + padY;
+          state.maxY = state.visBottom - padY;
+        } else {
+          const midY = clamp((state.visTop + state.visBottom) / 2, padY, Math.max(padY, state.pondH - padY));
+          state.minY = midY;
+          state.maxY = midY;
+        }
+      }
+
+      function clampCfgCenter(cx, cy) {
+        const halfW = (CFG_COLS * state.cfgStep) / 2 + 8;
+        const halfH = (CFG_ROWS * state.cfgStep) / 2 + 10;
+
+        const cMinX = Math.min(halfW, state.pondW / 2);
+        const cMaxX = Math.max(cMinX, state.pondW - halfW);
+
+        const vMinY = state.visTop + halfH;
+        const vMaxY = state.visBottom - halfH;
+        let clampedY;
+        if (vMinY <= vMaxY) {
+          clampedY = clamp(cy, vMinY, vMaxY);
+        } else {
+          clampedY = clamp((state.visTop + state.visBottom) / 2, halfH, Math.max(halfH, state.pondH - halfH));
+        }
+
+        return {
+          x: clamp(cx, cMinX, cMaxX),
+          y: clampedY,
+        };
       }
 
       function pickWaypoint() {
-        const spanX = state.maxX - state.minX;
-        const spanY = state.maxY - state.minY;
-
-        // Bias gently toward the other side so the beluga glides in wide arcs
+        const spanY = Math.max(0, state.maxY - state.minY);
         const midX = (state.minX + state.maxX) / 2;
         const preferRight = state.x < midX;
         const nx = preferRight
@@ -293,10 +525,10 @@
           : state.minX + Math.random() * (midX - state.minX);
 
         let ny = state.minY + Math.random() * spanY;
-        if (spanY > 180) {
+        if (spanY > 110) {
           for (let i = 0; i < 6; i++) {
             const candidate = state.minY + Math.random() * spanY;
-            if (Math.abs(candidate - state.y) > Math.min(160, spanY * 0.35)) {
+            if (Math.abs(candidate - state.y) > Math.min(130, spanY * 0.38)) {
               ny = candidate;
               break;
             }
@@ -305,17 +537,243 @@
 
         state.tx = clamp(nx, state.minX, state.maxX);
         state.ty = clamp(ny, state.minY, state.maxY);
-        state.waypointTimer = 6 + Math.random() * 5;
+        state.waypointTimer = 5.5 + Math.random() * 4.5;
       }
 
-      function render(bobY, pitchDeg, tailWave) {
-        swimmer.style.transform =
-          "translate3d(" + state.x.toFixed(2) + "px, " + (state.y + bobY).toFixed(2) + "px, 0) " +
-          "translate(-50%, -50%) " +
-          "scale(" + state.scale.toFixed(4) + ") " +
-          "scaleX(" + state.flipScale.toFixed(4) + ") " +
-          "rotate(" + pitchDeg.toFixed(2) + "deg) " +
-          "skewY(" + tailWave.toFixed(2) + "deg)";
+      function isPointInBeluga(mx, my, pad) {
+        const hw = state.belugaW / 2 + pad;
+        const hh = state.belugaH / 2 + pad;
+        return Math.abs(mx - state.x) <= hw && Math.abs(my - (state.y + state.bobY)) <= hh;
+      }
+
+      function isPointInCfg(mx, my, pad) {
+        const hw = (CFG_COLS * state.cfgStep) / 2 + pad;
+        const hh = (CFG_ROWS * state.cfgStep) / 2 + pad;
+        return Math.abs(mx - state.cfgCx) <= hw && Math.abs(my - state.cfgCy) <= hh;
+      }
+
+      function updateHoverFromClient(clientX, clientY) {
+        if (!state.hasRoom) return;
+        const rect = pond.getBoundingClientRect();
+        const mx = clientX - rect.left;
+        const my = clientY - rect.top;
+
+        const insidePond = mx >= 0 && mx <= rect.width && my >= 0 && my <= rect.height;
+        if (!insidePond) {
+          if (state.hovered) {
+            state.hovered = false;
+            canvas.style.cursor = "default";
+            if (reducedMotionQuery.matches) {
+              state.morph = 0;
+              drawFrame();
+            }
+          }
+          return;
+        }
+
+        let nextHover;
+        if (state.hovered || state.morph > 0.15) {
+          nextHover = isPointInCfg(mx, my, 14) || isPointInBeluga(mx, my, 12);
+        } else {
+          nextHover = isPointInBeluga(mx, my, 12);
+        }
+
+        if (nextHover && !state.hovered) {
+          const snapped = clampCfgCenter(state.pondW / 2, state.y);
+          state.cfgCx = snapped.x;
+          state.cfgCy = snapped.y;
+        }
+
+        state.hovered = nextHover;
+        canvas.style.cursor = nextHover ? "pointer" : "default";
+
+        if (reducedMotionQuery.matches) {
+          state.morph = state.hovered ? 1 : 0;
+          drawFrame();
+        }
+      }
+
+      function measure() {
+        if (!state.loaded) return;
+
+        const rect = pond.getBoundingClientRect();
+        state.pondW = rect.width;
+        state.pondH = rect.height;
+
+        if (state.pondW <= 0 || state.pondH <= 0) {
+          state.hasRoom = false;
+          canvas.classList.remove("is-visible");
+          stopLoop();
+          return;
+        }
+
+        // Size beluga prominently while keeping comfortable swim room
+        const maxW = Math.min(224, state.pondW * 0.70);
+        const maxH = Math.min(196, state.pondH * 0.42);
+        const step = Math.min(maxW / state.dotCols, maxH / state.dotRows);
+        const belugaW = state.dotCols * step;
+        const belugaH = state.dotRows * step;
+
+        const padX = belugaW * 0.54 + 10;
+        const swimSpanX = state.pondW - padX * 2;
+
+        // Only show if there is real extra empty room
+        const enoughRoom =
+          belugaW >= 115 &&
+          swimSpanX >= 22 &&
+          state.pondH >= belugaH + 56;
+
+        state.hasRoom = enoughRoom;
+        if (!enoughRoom) {
+          state.hovered = false;
+          state.morph = 0;
+          canvas.classList.remove("is-visible");
+          stopLoop();
+          return;
+        }
+
+        state.dotStep = step;
+        state.belugaW = belugaW;
+        state.belugaH = belugaH;
+        state.minX = padX;
+        state.maxX = state.pondW - padX;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        state.dpr = dpr;
+        const targetW = Math.round(state.pondW * dpr);
+        const targetH = Math.round(state.pondH * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+
+        updateVisibleSlice();
+
+        if (!state.initializedPos) {
+          state.x = (state.minX + state.maxX) / 2;
+          state.y = state.minY + (state.maxY - state.minY) * 0.42;
+          state.cfgCx = state.pondW / 2;
+          state.cfgCy = state.y;
+          state.initializedPos = true;
+          pickWaypoint();
+        } else {
+          state.x = clamp(state.x, state.minX, state.maxX);
+          state.y = clamp(state.y, state.minY, state.maxY);
+          state.tx = clamp(state.tx, state.minX, state.maxX);
+          state.ty = clamp(state.ty, state.minY, state.maxY);
+          const snapped = clampCfgCenter(state.pondW / 2, state.cfgCy);
+          state.cfgCx = snapped.x;
+          state.cfgCy = snapped.y;
+        }
+
+        canvas.classList.add("is-visible");
+        if (reducedMotionQuery.matches) {
+          state.morph = state.hovered ? 1 : 0;
+          stopLoop();
+          drawFrame();
+        } else {
+          startLoop();
+        }
+      }
+
+      function drawFrame() {
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        ctx.clearRect(0, 0, state.pondW, state.pondH);
+        if (!state.hasRoom) return;
+
+        const morph = state.morph;
+        const step = state.dotStep;
+        const cfgStep = state.cfgStep;
+        const pitchRad = (state.pitchDeg * Math.PI) / 180;
+        const cosP = Math.cos(pitchRad);
+        const sinP = Math.sin(pitchRad);
+        const flip = state.flipScale;
+        const bx = state.x;
+        const by = state.y + state.bobY;
+
+        ctx.save();
+        ctx.shadowColor = "rgba(21, 64, 55, 0.20)";
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 2;
+
+        // 1. Fully assembled swimming beluga (fast single-batch draw)
+        if (morph <= 0.002) {
+          const r = Math.max(0.75, step * 0.53);
+          ctx.translate(bx, by);
+          ctx.scale(flip, 1);
+          ctx.rotate(pitchRad);
+          ctx.fillStyle = "rgb(" + BELUGA_RGB[0] + "," + BELUGA_RGB[1] + "," + BELUGA_RGB[2] + ")";
+          ctx.beginPath();
+          const dots = state.belugaDots;
+          for (let i = 0; i < dots.length; i++) {
+            const dx = dots[i].lx * step;
+            const dy = dots[i].ly * step;
+            ctx.moveTo(dx + r, dy);
+            ctx.arc(dx, dy, r, 0, Math.PI * 2);
+          }
+          ctx.fill();
+          ctx.restore();
+          return;
+        }
+
+        // 2. Fully disassembled pure Braille/ASCII Control Flow Graph (4 batched color passes)
+        if (morph >= 0.998) {
+          const r = Math.max(0.72, cfgStep * 0.53);
+          for (let cid = 1; cid <= 4; cid++) {
+            const list = state.buckets[cid];
+            const rgb = CFG_COLORS[cid];
+            ctx.fillStyle = "rgb(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + ")";
+            ctx.beginPath();
+            for (let i = 0; i < list.length; i++) {
+              const px = state.cfgCx + list[i].gx * cfgStep;
+              const py = state.cfgCy + list[i].gy * cfgStep;
+              ctx.moveTo(px + r, py);
+              ctx.arc(px, py, r, 0, Math.PI * 2);
+            }
+            ctx.fill();
+          }
+          ctx.restore();
+          return;
+        }
+
+        // 3. Smooth Braille-dot disassembly / reassembly flight between Beluga and ASCII CFG
+        const curStep = step + (cfgStep - step) * morph;
+        const r = Math.max(0.72, curStep * 0.53);
+        const colorMix = easeInOutCubic(clamp((morph - 0.15) / 0.85, 0, 1));
+
+        for (let cid = 1; cid <= 4; cid++) {
+          const list = state.buckets[cid];
+          ctx.fillStyle = lerpRgbCss(BELUGA_RGB, CFG_COLORS[cid], colorMix);
+          ctx.beginPath();
+          for (let i = 0; i < list.length; i++) {
+            const p = list[i];
+            const localT = clamp((morph - p.delay) / 0.80, 0, 1);
+            const eased = easeInOutCubic(localT);
+
+            const lx = p.lx * step;
+            const ly = p.ly * step;
+            const sx = bx + (lx * cosP - ly * sinP) * flip;
+            const sy = by + (lx * sinP + ly * cosP);
+
+            const tx = state.cfgCx + p.gx * cfgStep;
+            const ty = state.cfgCy + p.gy * cfgStep;
+
+            const dx = tx - sx;
+            const dy = ty - sy;
+            const len = Math.hypot(dx, dy) || 1;
+            const cx = (sx + tx) * 0.5 - (dy / len) * p.arc;
+            const cy = (sy + ty) * 0.5 + (dx / len) * p.arc;
+
+            const mt = 1 - eased;
+            const px = mt * mt * sx + 2 * mt * eased * cx + eased * eased * tx;
+            const py = mt * mt * sy + 2 * mt * eased * cy + eased * eased * ty;
+
+            ctx.moveTo(px + r, py);
+            ctx.arc(px, py, r, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+        ctx.restore();
       }
 
       function stopLoop() {
@@ -326,11 +784,9 @@
       }
 
       function startLoop() {
-        if (!state.hasRoom || reducedMotionQuery.matches || document.hidden) {
+        if (!state.hasRoom || document.hidden || reducedMotionQuery.matches) {
           stopLoop();
-          if (state.hasRoom) {
-            render(0, 0, 0);
-          }
+          if (state.hasRoom) drawFrame();
           return;
         }
         if (state.rafId === null) {
@@ -339,146 +795,161 @@
         }
       }
 
-      function measure() {
-        if (!state.loaded) return;
-
-        const pondRect = pond.getBoundingClientRect();
-        state.pondW = pondRect.width;
-        state.pondH = pondRect.height;
-        state.rawW = art.offsetWidth;
-        state.rawH = art.offsetHeight;
-
-        if (state.pondW <= 0 || state.pondH <= 0 || state.rawW <= 0 || state.rawH <= 0) {
-          state.hasRoom = false;
-          swimmer.classList.remove("is-visible");
-          stopLoop();
-          return;
-        }
-
-        // Size the beluga so plenty of open space remains around it
-        const maxW = Math.min(180, state.pondW * 0.56);
-        const maxH = Math.min(160, state.pondH * 0.42);
-        const scale = Math.min(maxW / state.rawW, maxH / state.rawH);
-        const scaledW = state.rawW * scale;
-        const scaledH = state.rawH * scale;
-
-        const padX = scaledW * 0.56 + 10;
-        const padY = scaledH * 0.56 + 16;
-
-        const swimSpanX = state.pondW - padX * 2;
-        const swimSpanY = state.pondH - padY * 2;
-
-        // Only show if there is genuine extra room to swim comfortably
-        const enoughRoom =
-          scaledW >= 105 &&
-          swimSpanX >= 28 &&
-          swimSpanY >= 40;
-
-        state.hasRoom = enoughRoom;
-        if (!enoughRoom) {
-          swimmer.classList.remove("is-visible");
-          stopLoop();
-          return;
-        }
-
-        state.scale = scale;
-        state.minX = padX;
-        state.maxX = state.pondW - padX;
-        state.minY = padY;
-        state.maxY = state.pondH - padY;
-
-        if (!state.initializedPos) {
-          state.x = (state.minX + state.maxX) / 2;
-          state.y = state.minY + (state.maxY - state.minY) * 0.35;
-          state.initializedPos = true;
-          pickWaypoint();
-        } else {
-          state.x = clamp(state.x, state.minX, state.maxX);
-          state.y = clamp(state.y, state.minY, state.maxY);
-          state.tx = clamp(state.tx, state.minX, state.maxX);
-          state.ty = clamp(state.ty, state.minY, state.maxY);
-        }
-
-        swimmer.classList.add("is-visible");
-        startLoop();
-      }
-
       function tick(now) {
         state.rafId = null;
-        if (!state.hasRoom || reducedMotionQuery.matches || document.hidden) return;
+        if (!state.hasRoom || document.hidden || reducedMotionQuery.matches) return;
 
         const dt = Math.min((now - state.lastTime) / 1000, 0.05);
         state.lastTime = now;
         state.phase += dt;
-        state.waypointTimer -= dt;
 
-        const dx = state.tx - state.x;
-        const dy = state.ty - state.y;
-        const dist = Math.hypot(dx, dy);
+        updateVisibleSlice();
 
-        if (dist < 28 || state.waypointTimer <= 0) {
-          pickWaypoint();
+        // Morph smoothly between swimming beluga (0) and disassembled CFG (1)
+        const targetMorph = state.hovered ? 1 : 0;
+        const morphRate = state.hovered ? 1.55 : 1.45;
+        if (state.morph < targetMorph) {
+          state.morph = Math.min(targetMorph, state.morph + dt * morphRate);
+        } else if (state.morph > targetMorph) {
+          state.morph = Math.max(targetMorph, state.morph - dt * morphRate);
         }
 
-        const ndx = state.tx - state.x;
-        const ndy = state.ty - state.y;
-        const ndist = Math.hypot(ndx, ndy) || 1;
+        // Swim gently when not disassembled (slows smoothly as it disassembles)
+        const swimFactor = Math.max(0, 1 - state.morph * 2.4);
+        if (swimFactor > 0.01) {
+          state.waypointTimer -= dt;
+          const dx = state.tx - state.x;
+          const dy = state.ty - state.y;
+          const dist = Math.hypot(dx, dy);
 
-        const cruiseSpeed = 20;
-        const desiredSpeed = cruiseSpeed * Math.min(1, ndist / 90 + 0.35);
-        const dvx = (ndx / ndist) * desiredSpeed;
-        const dvy = (ndy / ndist) * desiredSpeed;
+          if (dist < 26 || state.waypointTimer <= 0 || state.ty < state.minY || state.ty > state.maxY) {
+            pickWaypoint();
+          }
 
-        const steer = 1 - Math.exp(-0.9 * dt);
-        state.vx += (dvx - state.vx) * steer;
-        state.vy += (dvy - state.vy) * steer;
+          const ndx = state.tx - state.x;
+          const ndy = state.ty - state.y;
+          const ndist = Math.hypot(ndx, ndy) || 1;
 
-        state.x += state.vx * dt;
-        state.y += state.vy * dt;
+          const cruiseSpeed = 22;
+          const desiredSpeed = cruiseSpeed * Math.min(1, ndist / 85 + 0.35);
+          const dvx = (ndx / ndist) * desiredSpeed;
+          const dvy = (ndy / ndist) * desiredSpeed;
 
-        if (state.x < state.minX) {
-          state.x = state.minX;
-          state.vx = Math.abs(state.vx) * 0.5;
-        } else if (state.x > state.maxX) {
-          state.x = state.maxX;
-          state.vx = -Math.abs(state.vx) * 0.5;
+          const steer = 1 - Math.exp(-1.1 * dt);
+          state.vx += (dvx - state.vx) * steer;
+          state.vy += (dvy - state.vy) * steer;
+
+          state.x += state.vx * dt * swimFactor;
+          state.y += state.vy * dt * swimFactor;
+
+          if (state.x < state.minX) {
+            state.x = state.minX;
+            state.vx = Math.abs(state.vx) * 0.5;
+          } else if (state.x > state.maxX) {
+            state.x = state.maxX;
+            state.vx = -Math.abs(state.vx) * 0.5;
+          }
+
+          if (state.y < state.minY) {
+            state.y = state.minY;
+            state.vy = Math.abs(state.vy) * 0.5;
+          } else if (state.y > state.maxY) {
+            state.y = state.maxY;
+            state.vy = -Math.abs(state.vy) * 0.5;
+          }
+
+          if (state.vx > 2.4) {
+            state.facing = 1;
+          } else if (state.vx < -2.4) {
+            state.facing = -1;
+          }
+
+          const turnEase = 1 - Math.exp(-3.4 * dt);
+          state.flipScale += (state.facing - state.flipScale) * turnEase;
+
+          state.bobY = Math.sin(state.phase * 1.15) * 4.5 * swimFactor;
+          const gentleRock = Math.sin(state.phase * 1.15 - 0.7) * 2.5;
+          state.pitchDeg = (clamp(state.vy * 0.42, -11, 11) + gentleRock) * swimFactor;
+        } else {
+          state.bobY *= Math.exp(-6 * dt);
+          state.pitchDeg *= Math.exp(-6 * dt);
+          // Gently keep beluga anchor near CFG center so reassembly happens right in view
+          state.x += (clamp(state.cfgCx, state.minX, state.maxX) - state.x) * (1 - Math.exp(-4 * dt));
+          state.y += (clamp(state.cfgCy, state.minY, state.maxY) - state.y) * (1 - Math.exp(-4 * dt));
         }
 
-        if (state.y < state.minY) {
-          state.y = state.minY;
-          state.vy = Math.abs(state.vy) * 0.5;
-        } else if (state.y > state.maxY) {
-          state.y = state.maxY;
-          state.vy = -Math.abs(state.vy) * 0.5;
-        }
-
-        if (state.vx > 2.5) {
-          state.facing = 1;
-        } else if (state.vx < -2.5) {
-          state.facing = -1;
-        }
-
-        const turnEase = 1 - Math.exp(-3.2 * dt);
-        state.flipScale += (state.facing - state.flipScale) * turnEase;
-
-        const bobY = Math.sin(state.phase * 1.15) * 4.5;
-        const gentleRock = Math.sin(state.phase * 1.15 - 0.7) * 2.5;
-        const pitchDeg = clamp(state.vy * 0.45, -12, 12) + gentleRock;
-        const tailWave = Math.sin(state.phase * 1.9) * 1.4;
-
-        render(bobY, pitchDeg, tailWave);
+        drawFrame();
         state.rafId = requestAnimationFrame(tick);
       }
 
+      function onScroll() {
+        if (!state.hasRoom) return;
+        const currentScrollY = window.scrollY || 0;
+        const dScroll = currentScrollY - state.lastScrollY;
+        state.lastScrollY = currentScrollY;
+
+        updateVisibleSlice();
+
+        // Keep the beluga smoothly gliding along in view as the user scrolls up/down
+        state.y = clamp(state.y + dScroll * 0.75, state.minY, state.maxY);
+        state.ty = clamp(state.ty + dScroll * 0.75, state.minY, state.maxY);
+
+        const snappedCfg = clampCfgCenter(state.pondW / 2, state.cfgCy + dScroll * 0.75);
+        state.cfgCx = snappedCfg.x;
+        state.cfgCy = snappedCfg.y;
+
+        if (state.mouseActive) {
+          updateHoverFromClient(state.mouseClientX, state.mouseClientY);
+        }
+
+        if (reducedMotionQuery.matches) {
+          drawFrame();
+        }
+      }
+
+      canvas.addEventListener("mousemove", function (e) {
+        state.mouseActive = true;
+        state.mouseClientX = e.clientX;
+        state.mouseClientY = e.clientY;
+        updateHoverFromClient(e.clientX, e.clientY);
+      });
+
+      canvas.addEventListener("mouseleave", function () {
+        state.mouseActive = false;
+        if (state.hovered) {
+          state.hovered = false;
+          canvas.style.cursor = "default";
+          if (reducedMotionQuery.matches) {
+            state.morph = 0;
+            drawFrame();
+          }
+        }
+      });
+
+      canvas.addEventListener("pointerdown", function (e) {
+        if (e.pointerType === "mouse" || !state.hasRoom) return;
+        const rect = pond.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        if (state.hovered) {
+          state.hovered = false;
+        } else if (isPointInBeluga(mx, my, 18)) {
+          const snapped = clampCfgCenter(state.pondW / 2, state.y);
+          state.cfgCx = snapped.x;
+          state.cfgCy = snapped.y;
+          state.hovered = true;
+        }
+        if (reducedMotionQuery.matches) {
+          state.morph = state.hovered ? 1 : 0;
+          drawFrame();
+        }
+      });
+
       loadBelugaAscii().then(function (ascii) {
         if (!ascii) return;
-        art.textContent = ascii;
+        parseParticles(ascii);
         state.loaded = true;
         measure();
-
-        if (document.fonts && document.fonts.ready) {
-          document.fonts.ready.then(measure);
-        }
       });
 
       if (typeof ResizeObserver !== "undefined") {
@@ -486,9 +957,12 @@
         observer.observe(pond);
       }
       window.addEventListener("resize", measure);
+      window.addEventListener("scroll", onScroll, { passive: true });
       document.addEventListener("visibilitychange", startLoop);
       if (reducedMotionQuery.addEventListener) {
-        reducedMotionQuery.addEventListener("change", startLoop);
+        reducedMotionQuery.addEventListener("change", function () {
+          measure();
+        });
       }
     })();
   </script>
